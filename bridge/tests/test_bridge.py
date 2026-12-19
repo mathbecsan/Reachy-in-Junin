@@ -239,3 +239,59 @@ def test_running_tool_gets_a_placeholder_so_children_can_keep_talking() -> None:
     placeholder, question = contents[1].parts
     assert placeholder.function_response.response == {"status": "still running"}
     assert question.text.startswith("Profe")
+
+
+@pytest.mark.parametrize(
+    "heard, command",
+    [
+        ("Reachy, pausa por favor.", "pause"),
+        ("Richi, silencio un momento", "pause"),
+        ("Reachy, continúa.", "resume"),
+        ("Richy, seguimos", "resume"),
+        ("Allillanchu Reachy", None),
+        ("Espera, no entiendo", None),
+    ],
+)
+def test_teacher_control_phrases(heard: str, command: str | None) -> None:
+    from junin_bridge.session import teacher_command
+
+    assert teacher_command(heard) == command
+
+
+async def test_paused_reachy_neither_answers_nor_keeps_what_it_hears() -> None:
+    sent: list[dict[str, Any]] = []
+
+    async def send(event: dict[str, Any]) -> None:
+        sent.append(event)
+
+    stt = FakeSTT("Reachy, pausa")
+    languages = {"es": LanguageVoice("es", "es", FallbackSTT([stt]), FallbackTTS([FakeTTS("es", [])]))}
+    teacher = ScriptedTeacher([[TextChunk("Seguimos.")]])
+    session = RealtimeSession(send, languages, teacher, LoudnessDetector())
+    session.language = "es"
+    audio = np.zeros(1600, dtype=np.int16)
+
+    await session._transcribe_and_answer(audio, "i1")
+    assert session.paused
+    stt.text = "Mi papá se llama Juan"
+    await session._transcribe_and_answer(audio, "i2")
+    heard = [e["transcript"] for e in sent if e["type"] == "conversation.item.input_audio_transcription.completed"]
+    assert heard == ["Reachy, pausa", ""]
+    assert session.history == [] and teacher.seen == []
+
+    stt.text = "Reachy, continúa"
+    await session._transcribe_and_answer(audio, "i3")
+    await asyncio.sleep(0.05)
+    assert not session.paused
+    assert "resumed" in teacher.seen[0][-1].text
+    await session.close()
+
+
+def test_offline_language_file_never_uses_a_cloud_service() -> None:
+    from junin_bridge.languages import DEFAULT_LANGUAGES_FILE
+
+    languages = load_languages(DEFAULT_LANGUAGES_FILE.with_name("languages_offline.toml"))
+    assert set(languages) == {"qu", "cni", "auto", "es", "en", "fr"}
+    for voice in languages.values():
+        assert set(voice.stt.name.split("+")) <= {"omnilingual", "mms"}
+        assert voice.tts.name == "mms"

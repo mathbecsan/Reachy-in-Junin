@@ -22,7 +22,7 @@ junin-bridge = "junin_bridge.server:main"
 include = ["junin_bridge*"]
 
 [tool.setuptools.package-data]
-junin_bridge = ["languages.toml"]
+junin_bridge = ["languages.toml", "languages_offline.toml"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

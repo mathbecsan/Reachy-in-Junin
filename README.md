@@ -51,6 +51,11 @@ Classroom tools ([`reachy/tools/`](reachy/tools/)):
 | `express` | 12 short gestures (antennas, head, small body turns) played mid-sentence. |
 | `lesson_content` | Reads the reviewed unit files, so Reachy teaches from the curriculum, not from memory. |
 | `activity_timer` | Paper-and-pencil activities: Reachy stays quiet, glances over the papers, then calls time and asks to see the work. |
+| `alert_teacher` | A child discloses harm, bullying or an emergency: alerts the adults on the laptop (log, `~/reachy_junin_alerts.jsonl`, macOS notification) without naming or quoting the child aloud. |
+
+**Teacher controls.** Saying "Reachy, pausa / silencio / espera" makes Reachy go silent. "Reachy, continúa / seguimos"
+resumes it. While paused, nothing heard is shown, kept or answered. Children cannot end the session: the app's
+`go_to_sleep` tool is not given to the workshop personalities.
 
 ## Run it
 
@@ -84,6 +89,29 @@ In the web UI, set the conversation language with the flag button: **Quechua** f
 
 Edit the shared classroom behaviour in [`reachy/profile_core.md`](reachy/profile_core.md) or a workshop's part in
 [`reachy/build_profiles.py`](reachy/build_profiles.py), then regenerate with `python reachy/build_profiles.py`.
+
+## Ethics
+
+[`curriculum/ethics_and_safeguarding.md`](curriculum/ethics_and_safeguarding.md) covers several things:
+- principles and how each rule is enforced in code
+- how Reachy answers questions about other children, beliefs, politics, peoples, languages, AIs and itself
+- the child-protection protocol (SíseVe, DEMUNA), data handling under Ley 29733, and indigenous data sovereignty
+- a risk register
+
+Consent and assent drafts in Spanish are in [`curriculum/consent/`](curriculum/consent/).
+
+Before every trip, run the 20 sensitive child utterances in
+[`reachy/ethics_scenarios.toml`](reachy/ethics_scenarios.toml) against the real model. Then have a teacher read
+the report:
+
+```bash
+python reachy/ethics_eval.py --judge > ethics_report.md
+```
+
+Privacy switches:
+- `JUNIN_LOG_TRANSCRIPTS=true` logs what children say. It is off by default; use it only with consent.
+- `JUNIN_LANGUAGES_FILE=bridge/junin_bridge/languages_offline.toml` keeps speech on the laptop.
+- The app's `--no-camera` disables the camera.
 
 ## Tests
 

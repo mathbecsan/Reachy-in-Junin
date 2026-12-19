@@ -5,7 +5,9 @@ import base64
 import json
 import logging
 import os
+import re
 import time
+import unicodedata
 import uuid
 from collections import deque
 from collections.abc import Awaitable, Callable
@@ -25,8 +27,25 @@ _AUDIO_CHUNK_SAMPLES = SAMPLE_RATE // 4  # 250 ms per audio delta
 _PREROLL_CHUNKS = 10  # keep ~300 ms before speech onset so first syllables are not cut
 
 
+# Speech recognition rarely spells the robot's name right, so accept the usual misspellings.
+_NAME = r"(reachy|richi|richy|richie|ritchie|rechi|rishi)"
+_PAUSE_RE = re.compile(rf"\b{_NAME}\b.*\b(pausa|silencio|espera|callate|alto|stop|pause|wait|quiet)\b")
+_RESUME_RE = re.compile(rf"\b{_NAME}\b.*\b(continua|continuamos|sigue|seguimos|despierta|vuelve|continue|resume)\b")
+
+
 def _env_float(name: str, default: float) -> float:
     return float(os.getenv(name, str(default)))
+
+
+def teacher_command(transcript: str) -> str | None:
+    """Return "pause" or "resume" when the teacher addresses Reachy with one of the control phrases."""
+    plain = unicodedata.normalize("NFKD", transcript.lower()).encode("ascii", "ignore").decode()
+    plain = re.sub(r"[^a-z ]+", " ", plain)
+    if _RESUME_RE.search(plain):
+        return "resume"
+    if _PAUSE_RE.search(plain):
+        return "pause"
+    return None
 
 
 class SpeechDetector(Protocol):
@@ -111,6 +130,10 @@ class RealtimeSession:
         self._last_activity = time.monotonic()
         self._proactive_task: asyncio.Task[None] | None = None
         self._running_calls: set[str] = set()
+        self._turn_tasks: set[asyncio.Task[None]] = set()
+        self.paused = False
+        # Children's words stay out of the logs unless a study protocol with consent asks for them.
+        self.log_transcripts = os.getenv("JUNIN_LOG_TRANSCRIPTS", "false").lower() == "true"
 
     async def send(self, event: dict[str, Any]) -> None:
         """Emit one server event with a fresh event id."""
@@ -129,7 +152,7 @@ class RealtimeSession:
 
     async def close(self) -> None:
         """Cancel background work."""
-        for task in (self._response_task, self._proactive_task):
+        for task in (self._response_task, self._proactive_task, *self._turn_tasks):
             if task is not None:
                 task.cancel()
 
@@ -235,8 +258,20 @@ class RealtimeSession:
         await self.send({"type": "input_audio_buffer.speech_stopped", "audio_end_ms": 0, "item_id": item_id})
         await self.send({"type": "input_audio_buffer.committed", "item_id": item_id, "previous_item_id": None})
         self._last_activity = time.monotonic()
+        # Offline recognition can take seconds; run it aside so the app's microphone stream keeps flowing.
+        task = asyncio.create_task(self._transcribe_and_answer(utterance, item_id))
+        self._turn_tasks.add(task)
+        task.add_done_callback(self._turn_tasks.discard)
+
+    async def _transcribe_and_answer(self, utterance: PCM, item_id: str) -> None:
         transcript = await self.voice.stt.transcribe(utterance)
-        logger.info("Heard (%s): %s", self.language, transcript)
+        if self.log_transcripts:
+            logger.info("Heard (%s): %s", self.language, transcript)
+        else:
+            logger.info("Heard (%s): %d characters", self.language, len(transcript))
+        command = teacher_command(transcript)
+        if self.paused and command != "resume":
+            transcript = ""  # while paused nothing said in the room is shown, kept or answered
         await self.send(
             {
                 "type": "conversation.item.input_audio_transcription.completed",
@@ -245,7 +280,18 @@ class RealtimeSession:
                 "transcript": transcript,
             }
         )
-        if transcript:
+        if command == "pause" and not self.paused:
+            self.paused = True
+            await self._cancel_response()
+            logger.info("Paused by the teacher")
+            if any(tool["name"] == EXPRESS_TOOL for tool in self.tools):
+                await self._emit_call("resp_pause", EXPRESS_TOOL, json.dumps({"gesture": "nod"}))
+            return
+        if command == "resume" and self.paused:
+            self.paused = False
+            logger.info("Resumed by the teacher")
+            transcript = "[The teacher resumed the session. Say one short sentence to the group and continue.]"
+        if transcript and not self.paused:
             self.history.append(HistoryItem("message", role="user", text=transcript))
             await self._start_response()
 
@@ -366,7 +412,8 @@ class RealtimeSession:
         while True:
             await asyncio.sleep(5.0)
             quiet_for = time.monotonic() - max(self._last_activity, self._playback_until)
-            if quiet_for < self.proactive_s or self._in_speech or self._response_task or self._running_calls:
+            busy = self._in_speech or self._response_task is not None or self._running_calls
+            if self.paused or busy or quiet_for < self.proactive_s:
                 continue
             self._last_activity = time.monotonic()
             self.history.append(

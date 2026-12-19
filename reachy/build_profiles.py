@@ -19,7 +19,7 @@ TOOLS = [
     "dance",
     "stop_dance",
     "idle_do_nothing",
-    "go_to_sleep",
+    "alert_teacher",
 ]
 
 WORKSHOPS: dict[str, dict[str, str]] = {

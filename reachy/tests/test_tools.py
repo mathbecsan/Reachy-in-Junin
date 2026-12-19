@@ -2,6 +2,7 @@
 
 import asyncio
 import importlib.util
+import json
 import sys
 import types
 from pathlib import Path
@@ -101,3 +102,30 @@ def test_scan_visits_every_stop_and_ends_facing_the_group(
     assert result["people"] == 5 and result["now_facing_deg"] == 90
     last_move = deps.movement_manager.queue_move.call_args_list[-1].args[0]
     assert last_move["target_body_yaw"] == pytest.approx(np.pi / 2)
+
+
+def test_alert_stays_on_the_laptop_and_urgent_ones_stop_the_activity(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    module = load("alert_teacher")
+    monkeypatch.setattr(module.platform, "system", lambda: "Linux")
+    monkeypatch.setenv("JUNIN_ALERT_LOG", str(tmp_path / "alerts.jsonl"))
+    tool = module.AlertTeacher()
+
+    calm = asyncio.run(tool(MagicMock(), category="bullying", where="to my left"))
+    urgent = asyncio.run(tool(MagicMock(), category="self_harm"))
+    unknown = asyncio.run(tool(MagicMock(), category="made_up"))
+
+    lines = [json.loads(line) for line in (tmp_path / "alerts.jsonl").read_text().splitlines()]
+    assert [line["category"] for line in lines] == ["bullying", "self_harm", "other"]
+    assert lines[0]["where"] == "to my left"
+    assert "Profesora" in urgent["next"] and "Profesora" not in calm["next"]
+    assert unknown["status"] == "teacher_alerted"
+
+
+def test_every_workshop_profile_carries_the_safety_rules() -> None:
+    profiles = Path(__file__).resolve().parents[1] / "profiles"
+    for profile in profiles.glob("*/profile.md"):
+        text = profile.read_text(encoding="utf-8")
+        assert "alert_teacher" in text and "SAFETY AND ETHICS" in text, profile
+        assert '"go_to_sleep"' not in text, profile

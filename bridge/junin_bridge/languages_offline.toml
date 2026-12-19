@@ -1,0 +1,33 @@
+# Speech only on the laptop: for groups whose families did not consent to cloud audio processing, or for
+# classrooms with no internet. Recognised text still goes to the teacher model (Gemini) unless that is offline too.
+# Start the bridge with JUNIN_LANGUAGES_FILE=bridge/junin_bridge/languages_offline.toml
+
+[languages.qu]
+name = "Quechua (Chanka)"
+stt = [{ provider = "omnilingual", code = "quy_Latn" }, { provider = "mms", code = "quy" }]
+tts = [{ provider = "mms", model = "facebook/mms-tts-quy", speaking_rate = 0.85 }]
+
+[languages.cni]
+name = "Asháninka"
+stt = [{ provider = "omnilingual", code = "cni_Latn" }, { provider = "mms", code = "cni" }]
+tts = [{ provider = "mms", model = "facebook/mms-tts-cni", speaking_rate = 0.85 }]
+
+[languages.auto]
+name = "Spanish with English or French practice"
+stt = [{ provider = "omnilingual", code = "spa_Latn" }, { provider = "mms", code = "spa" }]
+tts = [{ provider = "mms", model = "facebook/mms-tts-spa" }]
+
+[languages.es]
+name = "Spanish (Peru)"
+stt = [{ provider = "omnilingual", code = "spa_Latn" }, { provider = "mms", code = "spa" }]
+tts = [{ provider = "mms", model = "facebook/mms-tts-spa" }]
+
+[languages.en]
+name = "English"
+stt = [{ provider = "omnilingual", code = "eng_Latn" }, { provider = "mms", code = "eng" }]
+tts = [{ provider = "mms", model = "facebook/mms-tts-eng" }]
+
+[languages.fr]
+name = "French"
+stt = [{ provider = "omnilingual", code = "fra_Latn" }, { provider = "mms", code = "fra" }]
+tts = [{ provider = "mms", model = "facebook/mms-tts-fra" }]
