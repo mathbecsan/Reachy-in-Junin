@@ -1,0 +1,29 @@
+[project]
+name = "junin-bridge"
+version = "0.1.0"
+description = "Realtime voice bridge that lets Reachy Mini converse in Quechua, Asháninka, Spanish, English and French"
+requires-python = ">=3.10"
+dependencies = [
+  "websockets>=13",
+  "numpy",
+  "httpx",
+  "google-genai>=1.20",
+]
+
+[project.optional-dependencies]
+# Offline speech for Satipo classrooms without reliable internet (Meta MMS models, ~1.5 GB of downloads).
+offline = ["transformers>=4.45", "torch", "accelerate"]
+dev = ["pytest", "pytest-asyncio", "openai>=1.99", "ruff"]
+
+[project.scripts]
+junin-bridge = "junin_bridge.server:main"
+
+[tool.setuptools.packages.find]
+include = ["junin_bridge*"]
+
+[tool.setuptools.package-data]
+junin_bridge = ["languages.toml"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+

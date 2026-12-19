@@ -1,0 +1,8 @@
+line-length = 119
+
+[lint]
+# Tool classes declare their JSON schema as a class attribute, like the conversation app's built-in tools.
+ignore = ["RUF012"]
+
+[lint.isort]
+known-first-party = ["junin_bridge"]

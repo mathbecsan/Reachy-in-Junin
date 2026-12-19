@@ -1,0 +1,86 @@
+# How Reachy hears (stt) and speaks (tts) each workshop language. Providers are tried in order:
+# a missing API key or a dropped connection falls through to the next one, so the last entry of
+# every list runs on the laptop with no internet (Satipo classrooms).
+#
+# Coverage checked December 2026:
+# - Asháninka (cni): no cloud speech service supports it. Meta Omnilingual ASR (cni_Latn) and
+#   MMS-TTS (facebook/mms-tts-cni) are the only options; both run offline.
+# - Quechua: Gemini is the only cloud model that understands it. Default variety is Chanka /
+#   Ayacucho (quy), the closest match to Satipo's highland settlers and to most written material.
+#   Switch the codes to qvw (Huaylla Wanca, Junín) once local speakers confirm it fits better.
+# - ElevenLabs and Google Cloud TTS speak neither; they voice Spanish, English and French.
+
+[languages.qu]
+name = "Quechua (Chanka)"
+stt = [
+  { provider = "gemini" },
+  { provider = "omnilingual", code = "quy_Latn" },
+  { provider = "mms", code = "quy" },
+]
+tts = [
+  { provider = "mms", model = "facebook/mms-tts-quy", speaking_rate = 0.85 },
+]
+
+[languages.cni]
+name = "Asháninka"
+stt = [
+  { provider = "omnilingual", code = "cni_Latn" },
+  { provider = "mms", code = "cni" },
+]
+tts = [
+  { provider = "mms", model = "facebook/mms-tts-cni", speaking_rate = 0.85 },
+]
+
+# "auto" (the app's automatic language): English and French classes, where children answer in Spanish or in
+# the language they are learning. Recognition detects the language per turn; Reachy's voice is Spanish and
+# the model tags English / French phrases so they get a native voice.
+[languages.auto]
+name = "Spanish with English or French practice"
+stt = [
+  { provider = "elevenlabs", language = "" },
+  { provider = "gemini" },
+]
+tts = [
+  { provider = "elevenlabs", language = "es" },
+  { provider = "google", language = "es-US" },
+  { provider = "mms", model = "facebook/mms-tts-spa" },
+]
+
+[languages.es]
+name = "Spanish (Peru)"
+stt = [
+  { provider = "elevenlabs", language = "spa" },
+  { provider = "gemini" },
+  { provider = "mms", code = "spa" },
+]
+tts = [
+  { provider = "elevenlabs", language = "es" },
+  { provider = "google", language = "es-US" },
+  { provider = "mms", model = "facebook/mms-tts-spa" },
+]
+
+[languages.en]
+name = "English"
+stt = [
+  { provider = "elevenlabs", language = "eng" },
+  { provider = "gemini" },
+  { provider = "mms", code = "eng" },
+]
+tts = [
+  { provider = "elevenlabs", language = "en" },
+  { provider = "google", language = "en-US" },
+  { provider = "mms", model = "facebook/mms-tts-eng" },
+]
+
+[languages.fr]
+name = "French"
+stt = [
+  { provider = "elevenlabs", language = "fra" },
+  { provider = "gemini" },
+  { provider = "mms", code = "fra" },
+]
+tts = [
+  { provider = "elevenlabs", language = "fr" },
+  { provider = "google", language = "fr-FR" },
+  { provider = "mms", model = "facebook/mms-tts-fra" },
+]
